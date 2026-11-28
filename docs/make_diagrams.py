@@ -1,6 +1,6 @@
 """Draws the two README diagrams as clean PNGs on a white background.
 
-    python docs/make_diagrams.py   ->  docs/workflow.png, docs/pipeline.png
+    python docs/make_diagrams.py   ->  docs/problem_solution_impact.png, docs/workflow.png, docs/pipeline.png
 """
 from pathlib import Path
 
@@ -187,7 +187,74 @@ def pipeline():
     plt.close(fig)
 
 
+# --------------------------------------------------------------------------- 0. problem / solution / impact
+def stat(ax, x, y, big, small, color, bsize=30):
+    ax.text(x, y, big, ha="left", va="center", fontsize=bsize, fontweight="bold", color=color)
+    ax.text(x, y - 0.72, small, ha="left", va="top", fontsize=12, color=INK, linespacing=1.35)
+
+
+def hero():
+    fig, ax = canvas(18, 9.5)  # 28.8 x 15.2 units
+    ax.text(14.4, 14.45, "Jeevani: ending the rare-disease diagnosis wait in India", ha="center",
+            fontsize=27, fontweight="bold", color=INK)
+    ax.text(14.4, 13.7, "A weekly voice check-in, in the family's own language, that gives doctors the history they never had",
+            ha="center", fontsize=14, color=MUTED)
+
+    W, Y, H = 8.9, 3.35, 9.6
+    xs = [0.55, 9.95, 19.35]
+    heads = [("THE PROBLEM", RED), ("OUR SOLUTION", GREEN), ("THE IMPACT", BLUE)]
+    for x, (h, c) in zip(xs, heads):
+        panel(ax, x, Y, W, H, h, c)
+    for i in range(2):
+        arrow(ax, (xs[i] + W + 0.03, Y + H / 2), (xs[i + 1] - 0.03, Y + H / 2), color=INK, lw=3.4)
+
+    # problem
+    x = xs[0] + 0.55
+    stat(ax, x, 11.0, "70 million", "Indians estimated to live with a rare disease", RED)
+    stat(ax, x, 8.95, "5 - 7 years", "to get a diagnosis, often after visiting\n6+ hospitals", RED)
+    stat(ax, x, 6.6, "10 minutes", "with each doctor, who sees scattered paper\nreports and no history", RED)
+    ax.text(x, 4.35, "Most families live outside big cities, speak a regional\nlanguage and use a basic phone. Forms and apps\ndon't work for them.",
+            ha="left", va="center", fontsize=11.5, color=MUTED, style="italic", linespacing=1.4)
+
+    # solution
+    x = xs[1] + 0.5
+    sol = [("1", "A call every week", "in any of 22 Indian languages, on any phone"),
+           ("2", "The family just talks", "\"He had fever twice, his legs hurt at night\""),
+           ("3", "AI turns words into symptoms", "and compares them with 4,355 rare diseases"),
+           ("4", "Asks the most useful next question", "the one that best narrows the possibilities"),
+           ("5", "One-page brief for the doctor", "timeline, likely diseases, tests to confirm")]
+    for k, (n, t, b) in enumerate(sol):
+        yy = 11.15 - k * 1.48
+        step_num(ax, x + 0.3, yy, n, GREEN)
+        ax.text(x + 0.9, yy + 0.18, t, ha="left", va="center", fontsize=13.5, fontweight="bold", color=GREEN)
+        ax.text(x + 0.9, yy - 0.38, b, ha="left", va="center", fontsize=11, color=INK)
+
+    # impact
+    x = xs[2] + 0.55
+    stat(ax, x, 11.0, "Years  ->  months", "goal: from first call to the right\nconfirmatory test in under 6 months", BLUE, 25)
+    stat(ax, x, 8.95, "58.8%", "right disease ranked #1, tested on 1,000\nreal published patients (top 10: 75.8%)", BLUE)
+    stat(ax, x, 6.6, "Rs 50 lakh", "per patient of government support (NPRD 2021)\nopens up once a diagnosis is made", BLUE)
+    ax.text(x, 4.35, "Fewer wasted hospital trips and tests for families.\nDoctors see the full picture, in the family's\nown words, before every visit.",
+            ha="left", va="center", fontsize=11.5, color=MUTED, style="italic", linespacing=1.4)
+
+    # timeline strip
+    ax.text(0.55, 2.55, "Time to diagnosis", fontsize=12.5, fontweight="bold", color=MUTED)
+    ax.add_patch(FancyBboxPatch((4.4, 2.25), 24.0, 0.6, boxstyle="round,pad=0,rounding_size=0.3",
+                                facecolor=RED_BG, edgecolor=RED, linewidth=1.6))
+    ax.text(16.4, 2.55, "Today: 5 - 7 years of repeated visits, lost reports and retold history",
+            ha="center", va="center", fontsize=12, color=RED, fontweight="bold")
+    ax.text(0.55, 1.25, "With Jeevani", fontsize=12.5, fontweight="bold", color=MUTED)
+    ax.add_patch(FancyBboxPatch((4.4, 0.95), 4.0, 0.6, boxstyle="round,pad=0,rounding_size=0.3",
+                                facecolor=GREEN_BG, edgecolor=GREEN, linewidth=1.6))
+    ax.text(6.4, 1.25, "goal: < 6 months", ha="center", va="center", fontsize=12, color=GREEN, fontweight="bold")
+    ax.text(8.8, 1.25, "weekly calls build the history, so the doctor can order the right test sooner",
+            ha="left", va="center", fontsize=11.5, color=MUTED, style="italic")
+    fig.savefig(OUT / "problem_solution_impact.png", facecolor="white")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
+    hero()
     workflow()
     pipeline()
-    print("wrote", OUT / "workflow.png", OUT / "pipeline.png")
+    print("wrote problem_solution_impact.png, workflow.png, pipeline.png in", OUT)
