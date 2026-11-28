@@ -14,7 +14,8 @@ from dataclasses import asdict, dataclass, field
 from . import db, providers
 from .extract import Extraction, extract
 from .kb import KB, get_kb
-from .languages import VIA_SCRIPT, get as lang
+from .languages import VIA_SCRIPT
+from .languages import get as lang
 
 MAX_ADAPTIVE = 5
 CONFIDENT = 0.65  # stop asking when the leader holds this share of the top-10
@@ -59,7 +60,7 @@ class CallState:
         return json.dumps(asdict(self))
 
     @classmethod
-    def load(cls, s: str) -> "CallState":
+    def load(cls, s: str) -> CallState:
         return cls(**json.loads(s))
 
 
@@ -85,19 +86,19 @@ async def localize(text_en: str, language: str) -> str:
 
 async def speakable(text: str, language: str) -> tuple[str, str, bool] | None:
     """Return (text_for_tts, tts_language, approximate)."""
-    l = lang(language)
-    if l["native_tts"]:
+    lg = lang(language)
+    if lg["native_tts"]:
         return text, language, False
-    via = l["tts_via"]
-    if l["script"] in ("Devanagari",) and VIA_SCRIPT.get(via) == "Devanagari":
+    via = lg["tts_via"]
+    if lg["script"] in ("Devanagari",) and VIA_SCRIPT.get(via) == "Devanagari":
         return text, via, True
-    if l["script"] == "Bengali-Assamese" and via == "bn-IN":
+    if lg["script"] == "Bengali-Assamese" and via == "bn-IN":
         return text, via, True
     # Perso-Arabic / Ol Chiki / Meitei: write the same words in the voice's script (not a translation)
     out = await providers.chat([
         {"role": "system", "content": "You transliterate. Output only the transliterated sentence."},
-        {"role": "user", "content": f"Write this {l['name']} sentence in {VIA_SCRIPT.get(via, 'Devanagari')} script. "
-                                    f"Keep the same {l['name']} words and pronunciation, do NOT translate:\n{text}"}],
+        {"role": "user", "content": f"Write this {lg['name']} sentence in {VIA_SCRIPT.get(via, 'Devanagari')} script. "
+                                    f"Keep the same {lg['name']} words and pronunciation, do NOT translate:\n{text}"}],
         max_tokens=300)
     if out:
         return out.strip(), via, True
@@ -149,7 +150,7 @@ async def question_for(kb: KB, term: int, patient: dict, language: str) -> tuple
     lay = kb.lay[term][0] if kb.lay[term] else kb.labels[term]
     name = patient["name"]
     if providers.status()["llm"]:
-        l = lang(language)
+        lg = lang(language)
         data = await providers.chat_json([
             {"role": "system", "content": "You write one short, warm yes/no question for a caregiver on a phone call. "
                                           "Plain words a villager understands, under 15 words, no medical jargon. "
@@ -160,7 +161,7 @@ async def question_for(kb: KB, term: int, patient: dict, language: str) -> tuple
                                         f"Return {{\"askable\": false if a family member could not notice or know this at "
                                         f"home without a scan, lab test or doctor's exam (true if it is visible, felt, or "
                                         f"something a doctor already told them in plain words), \"en\": English question, "
-                                        f"\"native\": the same question in natural spoken {l['name']} ({l['script']} script)}}."}],
+                                        f"\"native\": the same question in natural spoken {lg['name']} ({lg['script']} script)}}."}],
             max_tokens=300)
         if data and data.get("askable") is False:
             _NOT_ASKABLE.add(term)

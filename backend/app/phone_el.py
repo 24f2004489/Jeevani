@@ -66,21 +66,6 @@ async def plan_questions(pid: int, patient: dict) -> list[dict]:
         out.append({"hpo": kb.term_ids[term], "label": kb.labels[term], "en": qq[0], "native": qq[1],
                     "gain_bits": round(gain, 2), "separates": separates})
     return out
-    for _ in range(N_QUESTIONS):
-        picked = await dialogue._pick_question(kb, present, absent, asked, patient, patient["language"])
-        if not picked:
-            break
-        term, gain, separates, en, native = picked
-        asked.add(term)
-        # spread questions across body systems: skip relatives of what we already plan to ask
-        for par in kb.parents[term]:
-            asked.add(par)
-            for gp in kb.parents[par]:
-                asked.update(kb.children[gp])
-            asked.update(kb.children[par])
-        out.append({"hpo": kb.term_ids[term], "label": kb.labels[term], "en": en, "native": native,
-                    "gain_bits": round(gain, 2), "separates": separates})
-    return out
 
 
 async def place_call(pid: int) -> dict:
@@ -88,7 +73,7 @@ async def place_call(pid: int) -> dict:
     phone = (p.get("phone") or "").replace(" ", "")
     if not phone or "X" in phone or not phone.startswith("+"):
         raise ValueError("Patient needs a real phone number in +91… format")
-    l = lang(p["language"])
+    lg = lang(p["language"])
     questions = await plan_questions(pid, p)
     greeting_en = dialogue.LINES["greeting"].format(clinic=p.get("clinic") or "your clinic", name=p["name"])
     greeting = await dialogue.localize(greeting_en, p["language"])
@@ -105,7 +90,7 @@ async def place_call(pid: int) -> dict:
             "dynamic_variables": {
                 "clinic": p.get("clinic") or "the clinic", "patient_name": p["name"],
                 "patient_age": p.get("age") or "", "patient_sex": p.get("sex") or "",
-                "language_name": f"{l['name']} ({l['native']})", "questions": qtext, "greeting": greeting},
+                "language_name": f"{lg['name']} ({lg['native']})", "questions": qtext, "greeting": greeting},
             "conversation_config_override": {"agent": {"language": EL_LANG.get(p["language"], "en"),
                                                        "first_message": greeting}},
         },

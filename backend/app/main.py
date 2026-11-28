@@ -4,7 +4,9 @@ from __future__ import annotations
 import logging
 import os
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
@@ -34,17 +36,18 @@ from .telephony import router as phone_router  # noqa: E402
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 log = logging.getLogger("jeevani")
 
-app = FastAPI(title="Jeevani", version="1.0")
-app.include_router(phone_router)
-STATIC = Path(os.getenv("JEEVANI_STATIC", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
-
-
-@app.on_event("startup")
-def _startup() -> None:
+@asynccontextmanager
+async def lifespan(_: FastAPI):
     kb = get_kb()
     db.con()
     seed_if_empty()
     log.info("KB ready: %d diseases, HPO %s, providers %s", kb.n_diseases, kb.hpo_version, providers.status())
+    yield
+
+
+app = FastAPI(title="Jeevani", version="1.0", lifespan=lifespan)
+app.include_router(phone_router)
+STATIC = Path(os.getenv("JEEVANI_STATIC", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
@@ -132,11 +135,12 @@ async def start_call(pid: int) -> dict:
 
 
 @app.post("/api/calls/{cid}/turn")
-async def turn(cid: int, text: str | None = Form(None), audio: UploadFile | None = File(None)) -> dict:
+async def turn(cid: int, text: Annotated[str | None, Form()] = None,
+               audio: Annotated[UploadFile | None, File()] = None) -> dict:
     try:
         st = dialogue.load_state(cid)
     except KeyError:
-        raise HTTPException(404, "call not found")
+        raise HTTPException(404, "call not found") from None
     if st.done:
         raise HTTPException(409, "call already ended")
     async with dialogue.lock(cid):

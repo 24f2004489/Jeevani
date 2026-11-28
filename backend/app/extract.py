@@ -185,12 +185,12 @@ phenotypes for the doctor. Never diagnose. Output ONLY compact JSON."""
 
 async def llm_extract(kb: KB, text: str, language: str, phase: str,
                       pending_label: str | None, pending_question: str | None, patient: dict) -> Extraction | None:
-    l = lang(language)
+    lg = lang(language)
     prompt = f"""Patient: {patient.get('name')} ({patient.get('age')}, {patient.get('sex')}).
 Call phase: {phase}.
 Question just asked: {pending_question or '-'}
 Phenotype being asked about: {pending_label or '-'}
-Caregiver answer (spoken {l['name']}): "{text}"
+Caregiver answer (spoken {lg['name']}): "{text}"
 
 Return JSON with keys:
 "english": faithful English translation of the answer,

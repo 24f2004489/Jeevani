@@ -22,9 +22,9 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.kb import KB  # noqa: E402
-
 import os  # noqa: E402
+
+from app.kb import KB  # noqa: E402
 
 # CLOSED_WORLD=1: the simulated caregiver answers "no" to any feature the case report does not list
 CLOSED_WORLD = os.getenv("CLOSED_WORLD") == "1"

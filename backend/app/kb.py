@@ -19,7 +19,6 @@ import gzip
 import json
 import math
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -56,6 +55,7 @@ class KB:
         self.labels = [t["l"] for t in terms]
         self.lay = [t["lay"] for t in terms]
         self.parents = [t["p"] for t in terms]
+        self._anc: dict[int, frozenset[int]] = {}
         self.syns = [t["s"] for t in terms]
         n = len(terms)
         self.children: list[list[int]] = [[] for _ in range(n)]
@@ -97,7 +97,7 @@ class KB:
         self.ic = -np.log((counts + 0.5) / (nd + 0.5))
 
         # askable = has a layperson synonym (plain-language phrasing exists)
-        self.askable = np.array([bool(l) for l in self.lay])
+        self.askable = np.array([bool(lay) for lay in self.lay])
 
         # fuzzy search index (labels, synonyms, layperson)
         self._search_strings: list[str] = []
@@ -108,8 +108,11 @@ class KB:
                 self._search_terms.append(i)
 
     # ---------- graph helpers ----------
-    @lru_cache(maxsize=200_000)
     def ancestors(self, t: int) -> frozenset[int]:
+        """All ancestors of term t in the HPO DAG, including t itself (memoised per KB)."""
+        cached = self._anc.get(t)
+        if cached is not None:
+            return cached
         out, stack = set(), [t]
         while stack:
             x = stack.pop()
@@ -117,7 +120,9 @@ class KB:
                 continue
             out.add(x)
             stack.extend(self.parents[x])
-        return frozenset(out)
+        res = frozenset(out)
+        self._anc[t] = res
+        return res
 
     def term(self, i: int) -> dict:
         return {"id": self.term_ids[i], "label": self.labels[i],
@@ -245,7 +250,7 @@ class KB:
         for c in cand:
             fq = np.zeros(len(order))
             if c in self.col_idx:
-                lookup = dict(zip(self.col_idx[c].tolist(), self.col_w[c].tolist()))
+                lookup = dict(zip(self.col_idx[c].tolist(), self.col_w[c].tolist(), strict=True))
                 fq = np.array([lookup.get(int(di), 0.0) for di in order])
             p_yes_d = EPS + (1 - EPS) * fq
             p_yes = float((pk * p_yes_d).sum())

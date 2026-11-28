@@ -34,7 +34,7 @@ LANGUAGES = [
 ]
 
 FIELDS = ("code", "name", "native", "script", "native_tts", "tts_via", "browser")
-LANG = {row[0]: dict(zip(FIELDS, row)) for row in LANGUAGES}
+LANG = {row[0]: dict(zip(FIELDS, row, strict=True)) for row in LANGUAGES}
 
 VIA_SCRIPT = {"hi-IN": "Devanagari", "bn-IN": "Bengali", "mr-IN": "Devanagari"}
 

@@ -68,9 +68,9 @@ async def phone_call(pid: int) -> dict:
         try:
             return await phone_el.place_call(pid)
         except ValueError as e:
-            raise HTTPException(400, str(e))
+            raise HTTPException(400, str(e)) from e
         except RuntimeError as e:
-            raise HTTPException(502, str(e))
+            raise HTTPException(502, str(e)) from e
     c = _cfg()
     if not providers.status()["twilio"]:
         raise HTTPException(400, "Twilio not configured: set TWILIO_* keys, TWILIO_FROM_NUMBER and PUBLIC_BASE_URL")
@@ -127,4 +127,4 @@ async def sync_phone_call(cid: int) -> dict:
     try:
         return await phone_el.sync(cid)
     except KeyError:
-        raise HTTPException(404, "not a phone call")
+        raise HTTPException(404, "not a phone call") from None

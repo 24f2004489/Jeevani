@@ -1,13 +1,13 @@
-"""Draws the two README diagrams as clean PNGs on a white background.
+"""Draws the technical pipeline diagram used in the README (white background PNG).
 
-    python docs/make_diagrams.py   ->  docs/problem_solution_impact.png, docs/workflow.png, docs/pipeline.png
+    python docs/make_diagrams.py   ->  docs/images/pipeline.png
 """
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-OUT = Path(__file__).parent
+OUT = Path(__file__).parent / "images"
 plt.rcParams["font.family"] = "DejaVu Sans"
 
 INK = "#1c1917"
@@ -46,11 +46,6 @@ def arrow(ax, a, b, color=MUTED, rad=0.0, lw=2.4, style="-|>", ls="-", label=Non
                 bbox=dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor="none"))
 
 
-def step_num(ax, x, y, n, color):
-    ax.add_patch(Circle((x, y), 0.34, facecolor=color, edgecolor="white", linewidth=2.5, zorder=5))
-    ax.text(x, y, str(n), ha="center", va="center", fontsize=14, fontweight="bold", color="white", zorder=6)
-
-
 def canvas(w, h):
     fig = plt.figure(figsize=(w, h), dpi=170, facecolor="white")
     ax = fig.add_axes([0, 0, 1, 1])
@@ -60,49 +55,7 @@ def canvas(w, h):
     return fig, ax
 
 
-# --------------------------------------------------------------------------- 1. simple workflow
-def workflow():
-    fig, ax = canvas(16, 9)  # 25.6 x 14.4 units
-    ax.text(12.8, 13.65, "Jeevani — how it works", ha="center", fontsize=28, fontweight="bold", color=INK)
-    ax.text(12.8, 12.95, "A weekly phone check-in in the family's own language that builds the history a doctor needs",
-            ha="center", fontsize=14, color=MUTED)
-
-    W, H, Y = 4.6, 3.1, 5.9
-    xs = [0.9, 7.0, 13.1, 19.2]
-    steps = [
-        ("Jeevani calls", "Every week, in the\nfamily's language\n(22 Indian languages)\nAny phone, no app", ORANGE, ORANGE_BG),
-        ("Family just talks", "\"He had fever twice,\nhis legs hurt at night\"\nNo forms, no typing,\nno reading needed", ORANGE, ORANGE_BG),
-        ("Jeevani understands", "Turns everyday words\ninto medical terms\nand compares with\n4,355 rare diseases", GREEN, GREEN_BG),
-        ("Doctor gets a brief", "One page before the visit:\ntimeline, likely diseases,\ntests to confirm,\nfamily's own words", BLUE, BLUE_BG),
-    ]
-    for i, (x, (t, b, e, f)) in enumerate(zip(xs, steps)):
-        box(ax, x, Y, W, H, t, b, edge=e, fill=f, tsize=16.5, bsize=12.5)
-        step_num(ax, x + 0.15, Y + H - 0.1, i + 1, e)
-    for i in range(3):
-        arrow(ax, (xs[i] + W, Y + H / 2), (xs[i + 1], Y + H / 2), color=MUTED, lw=3)
-
-    # learning loop (above the boxes, so nothing crosses it)
-    arrow(ax, (xs[2] + W / 2, Y + H), (xs[0] + W / 2, Y + H), color=GREEN, rad=0.33, lw=2.6,
-          label="Then asks the ONE next question that helps most   (e.g. \"Does he bruise easily?\")",
-          lpos=0.5, loff=(0, 1.95), lsize=13, lcolor=GREEN)
-
-    # emergency
-    box(ax, 0.9, 1.0, 11.2, 2.2, "Danger words?   (\"not breathing\", \"fainted\")",
-        "Jeevani immediately says: go to the nearest hospital\n"
-        "or call 108 / 112  -  and raises a red flag for the doctor",
-        edge=RED, fill=RED_BG, tsize=14, bsize=12)
-    arrow(ax, (xs[1] + W / 2, Y), (xs[1] + W / 2 - 2.8, 3.2), color=RED, ls="--", lw=2.4)
-
-    # promises
-    box(ax, 13.1, 1.0, 11.6, 2.2, "Safe by design",
-        "Asks permission first  •  never tells the family a disease name\n"
-        "The doctor always decides  •  works on any basic phone",
-        edge=GREY, fill=GREY_BG, tsize=14, bsize=12)
-    fig.savefig(OUT / "workflow.png", facecolor="white")
-    plt.close(fig)
-
-
-# --------------------------------------------------------------------------- 2. technical pipeline
+# --------------------------------------------------------------------------- technical pipeline
 def panel(ax, x, y, w, h, head, color):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.3",
                                 linewidth=2.6, edgecolor=color, facecolor="white", zorder=1))
@@ -187,74 +140,6 @@ def pipeline():
     plt.close(fig)
 
 
-# --------------------------------------------------------------------------- 0. problem / solution / impact
-def stat(ax, x, y, big, small, color, bsize=30):
-    ax.text(x, y, big, ha="left", va="center", fontsize=bsize, fontweight="bold", color=color)
-    ax.text(x, y - 0.72, small, ha="left", va="top", fontsize=12, color=INK, linespacing=1.35)
-
-
-def hero():
-    fig, ax = canvas(18, 9.5)  # 28.8 x 15.2 units
-    ax.text(14.4, 14.45, "Jeevani: ending the rare-disease diagnosis wait in India", ha="center",
-            fontsize=27, fontweight="bold", color=INK)
-    ax.text(14.4, 13.7, "A weekly voice check-in, in the family's own language, that gives doctors the history they never had",
-            ha="center", fontsize=14, color=MUTED)
-
-    W, Y, H = 8.9, 3.35, 9.6
-    xs = [0.55, 9.95, 19.35]
-    heads = [("THE PROBLEM", RED), ("OUR SOLUTION", GREEN), ("THE IMPACT", BLUE)]
-    for x, (h, c) in zip(xs, heads):
-        panel(ax, x, Y, W, H, h, c)
-    for i in range(2):
-        arrow(ax, (xs[i] + W + 0.03, Y + H / 2), (xs[i + 1] - 0.03, Y + H / 2), color=INK, lw=3.4)
-
-    # problem
-    x = xs[0] + 0.55
-    stat(ax, x, 11.0, "70 million", "Indians estimated to live with a rare disease", RED)
-    stat(ax, x, 8.95, "5 - 7 years", "to get a diagnosis, often after visiting\n6+ hospitals", RED)
-    stat(ax, x, 6.6, "10 minutes", "with each doctor, who sees scattered paper\nreports and no history", RED)
-    ax.text(x, 4.35, "Most families live outside big cities, speak a regional\nlanguage and use a basic phone. Forms and apps\ndon't work for them.",
-            ha="left", va="center", fontsize=11.5, color=MUTED, style="italic", linespacing=1.4)
-
-    # solution
-    x = xs[1] + 0.5
-    sol = [("1", "A call every week", "in any of 22 Indian languages, on any phone"),
-           ("2", "The family just talks", "\"He had fever twice, his legs hurt at night\""),
-           ("3", "AI turns words into symptoms", "and compares them with 4,355 rare diseases"),
-           ("4", "Asks the most useful next question", "the one that best narrows the possibilities"),
-           ("5", "One-page brief for the doctor", "timeline, likely diseases, tests to confirm")]
-    for k, (n, t, b) in enumerate(sol):
-        yy = 11.15 - k * 1.48
-        step_num(ax, x + 0.3, yy, n, GREEN)
-        ax.text(x + 0.9, yy + 0.18, t, ha="left", va="center", fontsize=13.5, fontweight="bold", color=GREEN)
-        ax.text(x + 0.9, yy - 0.38, b, ha="left", va="center", fontsize=11, color=INK)
-
-    # impact
-    x = xs[2] + 0.55
-    stat(ax, x, 11.0, "Years  ->  months", "goal: from first call to the right\nconfirmatory test in under 6 months", BLUE, 25)
-    stat(ax, x, 8.95, "58.8%", "right disease ranked #1, tested on 1,000\nreal published patients (top 10: 75.8%)", BLUE)
-    stat(ax, x, 6.6, "Rs 50 lakh", "per patient of government support (NPRD 2021)\nopens up once a diagnosis is made", BLUE)
-    ax.text(x, 4.35, "Fewer wasted hospital trips and tests for families.\nDoctors see the full picture, in the family's\nown words, before every visit.",
-            ha="left", va="center", fontsize=11.5, color=MUTED, style="italic", linespacing=1.4)
-
-    # timeline strip
-    ax.text(0.55, 2.55, "Time to diagnosis", fontsize=12.5, fontweight="bold", color=MUTED)
-    ax.add_patch(FancyBboxPatch((4.4, 2.25), 24.0, 0.6, boxstyle="round,pad=0,rounding_size=0.3",
-                                facecolor=RED_BG, edgecolor=RED, linewidth=1.6))
-    ax.text(16.4, 2.55, "Today: 5 - 7 years of repeated visits, lost reports and retold history",
-            ha="center", va="center", fontsize=12, color=RED, fontweight="bold")
-    ax.text(0.55, 1.25, "With Jeevani", fontsize=12.5, fontweight="bold", color=MUTED)
-    ax.add_patch(FancyBboxPatch((4.4, 0.95), 4.0, 0.6, boxstyle="round,pad=0,rounding_size=0.3",
-                                facecolor=GREEN_BG, edgecolor=GREEN, linewidth=1.6))
-    ax.text(6.4, 1.25, "goal: < 6 months", ha="center", va="center", fontsize=12, color=GREEN, fontweight="bold")
-    ax.text(8.8, 1.25, "weekly calls build the history, so the doctor can order the right test sooner",
-            ha="left", va="center", fontsize=11.5, color=MUTED, style="italic")
-    fig.savefig(OUT / "problem_solution_impact.png", facecolor="white")
-    plt.close(fig)
-
-
 if __name__ == "__main__":
-    hero()
-    workflow()
     pipeline()
-    print("wrote problem_solution_impact.png, workflow.png, pipeline.png in", OUT)
+    print("wrote", OUT / "pipeline.png")

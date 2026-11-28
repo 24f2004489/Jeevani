@@ -1,0 +1,13 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP"]
+ignore = ["E501"]   # long prompt strings read better unwrapped
+
+[tool.ruff.lint.per-file-ignores]
+"app/main.py" = ["E402"]          # .env must load before provider imports
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
