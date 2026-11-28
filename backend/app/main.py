@@ -47,7 +47,7 @@ def _startup() -> None:
     log.info("KB ready: %d diseases, HPO %s, providers %s", kb.n_diseases, kb.hpo_version, providers.status())
 
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health() -> dict:
     return {"ok": True}
 
@@ -206,13 +206,13 @@ def hpo_search(q: str) -> list[dict]:
 if STATIC.exists():
     app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
-    @app.get("/{path:path}")
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"])
     def spa(path: str):
         f = STATIC / path
         if path and f.is_file():
             return FileResponse(f)
         return FileResponse(STATIC / "index.html")
 else:
-    @app.get("/")
+    @app.api_route("/", methods=["GET", "HEAD"])
     def no_frontend():
         return JSONResponse({"message": "Jeevani API running. Frontend not built (run npm run build in frontend/)."})
