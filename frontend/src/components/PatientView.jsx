@@ -14,15 +14,25 @@ export default function PatientView({ id, config }) {
   const load = useCallback(() => api.patient(id).then((d) => { setData(d); setDiff(d.differential); setLiveObs([]); }), [id]);
   useEffect(() => { load(); }, [load]);
   // while a real phone call runs, refresh findings and differential every few seconds
+  const finished = (s) => ["closed", "failed", "no-answer", "declined", "emergency"].includes(s);
   useEffect(() => {
-    if (!phone || phone.error) return;
-    const t = setInterval(load, 4000);
-    const stop = setTimeout(() => clearInterval(t), 5 * 60 * 1000);
+    if (!phone?.call_id || finished(phone.status)) return;
+    const t = setInterval(async () => {
+      try {
+        const r = await api.syncCall(phone.call_id);
+        setPhone((p) => ({ ...p, ...r }));
+        if (finished(r.status)) {
+          if (r.new_observations?.length) setFresh(new Set(r.new_observations.map((o) => o.id)));
+          load();
+        }
+      } catch { /* keep polling */ }
+    }, 5000);
+    const stop = setTimeout(() => clearInterval(t), 10 * 60 * 1000);
     return () => { clearInterval(t); clearTimeout(stop); };
-  }, [phone, load]);
+  }, [phone?.call_id, phone?.status, load]);
   const callPhone = async () => {
     setPhone({ status: "dialling" });
-    try { setPhone({ status: "ringing", ...(await api.phoneCall(id)) }); } catch (e) { setPhone({ error: e.message }); }
+    try { setPhone({ ...(await api.phoneCall(id)) }); } catch (e) { setPhone({ error: e.message }); }
   };
 
   if (!data) return <div className="mx-auto max-w-7xl px-4 py-8 text-stone-500">Loading…</div>;
@@ -55,9 +65,9 @@ export default function PatientView({ id, config }) {
           {p.notes && <div className="mt-1 text-sm text-stone-600">{p.notes}</div>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {config?.providers?.twilio && (
+          {config?.providers?.phone && (
             <button onClick={callPhone} className="rounded-xl bg-clay-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-clay-600">
-              ☎ Call {p.phone} on a real phone
+              ☎ Call {p.phone} (real phone)
             </button>
           )}
           <a href={`#/patient/${p.id}/brief`} className="rounded-xl border border-leaf-600 bg-white px-4 py-2.5 text-sm font-semibold text-leaf-700 hover:bg-leaf-50">
@@ -67,7 +77,20 @@ export default function PatientView({ id, config }) {
       </div>
       {phone && (
         <div className={`mb-4 rounded-2xl px-4 py-3 text-sm ${phone.error ? "bg-red-50 text-red-700" : "bg-clay-50 text-clay-600"}`}>
-          {phone.error ? `Phone call failed: ${phone.error}` : `Phone call ${phone.status}… findings below update live as the caregiver answers.`}
+          {phone.error ? `Phone call failed: ${phone.error}` : (
+            <div>
+              <div className="font-semibold">
+                ☎ Real phone call · {phone.status}
+                {!finished(phone.status) && " — findings appear here when the call ends."}
+              </div>
+              {phone.questions?.length > 0 && (
+                <div className="mt-1 text-stone-600">Planned questions (highest information gain):{" "}
+                  {phone.questions.map((q) => <span key={q.hpo} className="native mr-2">“{q.native}” <span className="text-stone-400">({q.label}, {q.gain_bits} bits)</span></span>)}
+                </div>
+              )}
+              {phone.summary && <div className="mt-1 text-stone-700">{phone.summary}</div>}
+            </div>
+          )}
         </div>
       )}
 

@@ -17,7 +17,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
-from . import db, dialogue, providers
+from . import db, dialogue, phone_el, providers
 
 router = APIRouter()
 _audio: dict[str, bytes] = {}
@@ -64,6 +64,13 @@ def _twiml(agent: dict, call_id: int, done: bool) -> Response:
 
 @router.post("/api/patients/{pid}/phone-call")
 async def phone_call(pid: int) -> dict:
+    if phone_el.configured():
+        try:
+            return await phone_el.place_call(pid)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except RuntimeError as e:
+            raise HTTPException(502, str(e))
     c = _cfg()
     if not providers.status()["twilio"]:
         raise HTTPException(400, "Twilio not configured: set TWILIO_* keys, TWILIO_FROM_NUMBER and PUBLIC_BASE_URL")
@@ -113,3 +120,11 @@ def twilio_audio(key: str) -> Response:
     if key not in _audio:
         raise HTTPException(404)
     return Response(_audio[key], media_type="audio/wav")
+
+
+@router.post("/api/calls/{cid}/sync")
+async def sync_phone_call(cid: int) -> dict:
+    try:
+        return await phone_el.sync(cid)
+    except KeyError:
+        raise HTTPException(404, "not a phone call")

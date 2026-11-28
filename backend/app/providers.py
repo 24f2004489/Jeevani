@@ -34,6 +34,10 @@ def status() -> dict:
         "wispr": bool(wispr_key()),
         "llm": bool(sarvam_key() or hf_key()),
         "llm_provider": "sarvam-105b" if sarvam_key() else ("huggingface" if hf_key() else None),
+        "phone": bool(_env("ELEVENLABS_API_KEY") and _env("ELEVENLABS_PHONE_NUMBER_ID")
+                      and _env("JEEVANI_ELEVENLABS_AGENT_ID")) or bool(_env("TWILIO_FROM_NUMBER") and _env("PUBLIC_BASE_URL")
+                                                                   and _env("TWILIO_ACCOUNT_SID")),
+        "phone_provider": "elevenlabs+exotel" if _env("JEEVANI_ELEVENLABS_AGENT_ID") else ("twilio" if _env("TWILIO_FROM_NUMBER") else None),
         "twilio": bool(_env("TWILIO_ACCOUNT_SID") and (_env("TWILIO_AUTH_TOKEN") or _env("TWILIO_API_KEY_SECRET"))
                        and _env("TWILIO_FROM_NUMBER") and _env("PUBLIC_BASE_URL")),
     }

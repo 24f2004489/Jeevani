@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from dataclasses import asdict, dataclass, field
 
@@ -152,7 +153,8 @@ async def question_for(kb: KB, term: int, patient: dict, language: str) -> tuple
         data = await providers.chat_json([
             {"role": "system", "content": "You write one short, warm yes/no question for a caregiver on a phone call. "
                                           "Plain words a villager understands, under 15 words, no medical jargon. "
-                                          "Phrase it so that YES means the problem IS present. Output JSON."},
+                                          "Phrase it so that YES means the problem IS present. Spell the patient's name correctly and "
+                                          "identically in the target script. Output JSON."},
             {"role": "user", "content": f"Ask whether {name} ({patient.get('age')}, {patient.get('sex')}) has: "
                                         f"{kb.labels[term]} (plain words: {lay}). "
                                         f"Return {{\"askable\": false if a family member could not notice or know this at "
@@ -165,6 +167,9 @@ async def question_for(kb: KB, term: int, patient: dict, language: str) -> tuple
             return None
         if data and data.get("en"):
             native = data.get("native") if language != "en-IN" else data["en"]
+            # broken script mixing (e.g. a name half in Latin letters inside Malayalam) -> use translation
+            if native and language != "en-IN" and re.search(r"[^\x00-\x7F][A-Za-z]|[A-Za-z][^\x00-\x7F\s]", native):
+                native = None
             out = (data["en"], native or await localize(data["en"], language))
             _q_cache[key] = out
             return out
