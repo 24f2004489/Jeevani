@@ -426,6 +426,7 @@ def load_state(call_id: int) -> CallState:
 
 
 _locks: dict[int, asyncio.Lock] = {}
+_pending_greeting: dict[int, dict] = {}
 
 
 def lock(call_id: int) -> asyncio.Lock:

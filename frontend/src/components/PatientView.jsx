@@ -10,8 +10,20 @@ export default function PatientView({ id, config }) {
   const [fresh, setFresh] = useState(new Set());
   const [liveObs, setLiveObs] = useState([]);
 
+  const [phone, setPhone] = useState(null);
   const load = useCallback(() => api.patient(id).then((d) => { setData(d); setDiff(d.differential); setLiveObs([]); }), [id]);
   useEffect(() => { load(); }, [load]);
+  // while a real phone call runs, refresh findings and differential every few seconds
+  useEffect(() => {
+    if (!phone || phone.error) return;
+    const t = setInterval(load, 4000);
+    const stop = setTimeout(() => clearInterval(t), 5 * 60 * 1000);
+    return () => { clearInterval(t); clearTimeout(stop); };
+  }, [phone, load]);
+  const callPhone = async () => {
+    setPhone({ status: "dialling" });
+    try { setPhone({ status: "ringing", ...(await api.phoneCall(id)) }); } catch (e) { setPhone({ error: e.message }); }
+  };
 
   if (!data) return <div className="mx-auto max-w-7xl px-4 py-8 text-stone-500">Loading…</div>;
   const p = data.patient;
@@ -42,10 +54,22 @@ export default function PatientView({ id, config }) {
           </div>
           {p.notes && <div className="mt-1 text-sm text-stone-600">{p.notes}</div>}
         </div>
-        <a href={`#/patient/${p.id}/brief`} className="rounded-xl border border-leaf-600 bg-white px-4 py-2.5 text-sm font-semibold text-leaf-700 hover:bg-leaf-50">
-          Open doctor brief →
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          {config?.providers?.twilio && (
+            <button onClick={callPhone} className="rounded-xl bg-clay-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-clay-600">
+              ☎ Call {p.phone} on a real phone
+            </button>
+          )}
+          <a href={`#/patient/${p.id}/brief`} className="rounded-xl border border-leaf-600 bg-white px-4 py-2.5 text-sm font-semibold text-leaf-700 hover:bg-leaf-50">
+            Open doctor brief →
+          </a>
+        </div>
       </div>
+      {phone && (
+        <div className={`mb-4 rounded-2xl px-4 py-3 text-sm ${phone.error ? "bg-red-50 text-red-700" : "bg-clay-50 text-clay-600"}`}>
+          {phone.error ? `Phone call failed: ${phone.error}` : `Phone call ${phone.status}… findings below update live as the caregiver answers.`}
+        </div>
+      )}
 
       {data.flags.filter((f) => f.kind === "emergency" && !f.resolved).map((f) => (
         <div key={f.id} className="mb-4 flex items-center justify-between rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">

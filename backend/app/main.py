@@ -29,11 +29,13 @@ from .brief import build_brief  # noqa: E402
 from .kb import get_kb  # noqa: E402
 from .languages import LANG, LANGUAGES  # noqa: E402
 from .seed import seed_if_empty  # noqa: E402
+from .telephony import router as phone_router  # noqa: E402
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 log = logging.getLogger("jeevani")
 
 app = FastAPI(title="Jeevani", version="1.0")
+app.include_router(phone_router)
 STATIC = Path(os.getenv("JEEVANI_STATIC", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
 
 

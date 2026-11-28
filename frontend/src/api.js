@@ -25,6 +25,7 @@ export const api = {
     f.append("audio", blob, blob.type.includes("wav") ? "speech.wav" : "speech.webm");
     return req(`/api/calls/${cid}/turn`, { method: "POST", body: f });
   },
+  phoneCall: (id) => req(`/api/patients/${id}/phone-call`, { method: "POST" }),
   endCall: (cid) => req(`/api/calls/${cid}/end`, { method: "POST" }),
   brief: (id) => req(`/api/patients/${id}/brief`),
   transcript: (cid) => req(`/api/calls/${cid}/transcript`),
