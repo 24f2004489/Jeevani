@@ -1,5 +1,7 @@
 # Jeevani: weekly voice check-ins for undiagnosed rare-disease patients
 
+![One family's story with Jeevani: years of hospital visits with paper reports, then a weekly call in her own language, then a doctor who sees the whole story on one page](docs/story.png)
+
 ![Jeevani: the problem (70 million Indians with rare disease, 5-7 years to diagnosis), the solution (weekly voice check-ins in 22 languages that rank 4,355 rare diseases), and the impact (years to months, 58.8% top-1 accuracy on real patients)](docs/problem_solution_impact.png)
 
 > *India Runs on Voice* hackathon (Scaler × Wispr Flow) · Theme: **Healthcare access**
