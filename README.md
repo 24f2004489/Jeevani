@@ -64,81 +64,14 @@ Things worth trying yourself:
 
 ## How it works, in one picture
 
-```mermaid
-flowchart LR
-    A["👩‍👦 Family at home<br/>(any Indian language)"] -->|"Every week Jeevani calls<br/>and asks simple questions"| B["🗣️ Family just talks<br/>'He had fever twice,<br/>his legs hurt at night'"]
-    B --> C["🧠 Jeevani understands<br/>and notes each symptom<br/>in medical terms"]
-    C --> D["🔍 Compares with<br/>4,355 rare diseases"]
-    D -->|"Picks the one question<br/>that helps most"| A
-    D --> E["📄 One-page brief<br/>for the doctor"]
-    E --> F["👩‍⚕️ Doctor sees the whole<br/>history before the visit"]
-    B -.->|"Danger words<br/>e.g. 'not breathing'"| G["🚨 'Go to hospital now /<br/>call 108 or 112'<br/>+ red flag for doctor"]
-
-    style A fill:#fff7ed,stroke:#ea580c
-    style F fill:#f0fdf6,stroke:#15803d
-    style G fill:#fee2e2,stroke:#dc2626
-```
+![How Jeevani works: Jeevani calls, the family talks, Jeevani understands, the doctor gets a brief](docs/workflow.png)
 
 The family never fills a form, never types, and is never told a disease name. Only the doctor sees the
 candidates, with the family's own words next to every symptom.
 
 ## Technical pipeline
 
-```mermaid
-flowchart TB
-    subgraph IN["1 · Voice in"]
-        direction LR
-        MIC["Browser mic<br/>VAD + barge-in<br/>16 kHz WAV"]
-        PHONE["Real phone call<br/>ElevenLabs agent<br/>on Exotel +91 number"]
-    end
-
-    subgraph STT["2 · Speech to text"]
-        direction LR
-        WISPR["Wispr Flow API<br/>(optional, with call context)"]
-        SARV["Sarvam Saaras v3<br/>22 languages + auto-detect"]
-        WEB["Browser SpeechRecognition<br/>(no-key fallback)"]
-    end
-
-    subgraph NLU["3 · Understanding"]
-        direction LR
-        LLM["sarvam-105b → JSON<br/>intent · symptoms · labs<br/>emergency · diagnosis question<br/>(HF Llama-3.3 backup)"]
-        LEX["Multilingual lexicon<br/>yes/no · colloquial symptoms<br/>emergency words"]
-        LAB["Lab rules<br/>Hb < 11 → Anaemia<br/>Plt < 150k → Thrombocytopenia"]
-        GROUND["HPO grounding<br/>exact / fuzzy match on<br/>19,178 terms + synonyms"]
-        LLM --> GROUND
-        LEX --> GROUND
-        LAB --> GROUND
-    end
-
-    subgraph REASON["4 · Reasoning (backend/app/kb.py)"]
-        direction LR
-        KB[("Knowledge base<br/>HPO 2026-09-02<br/>4,355 Orphanet diseases<br/>~116k frequency-weighted links")]
-        RANK["Bayesian differential<br/>IC-discounted ancestor matching<br/>+ absent-feature penalty"]
-        IG["Next question =<br/>max expected information gain<br/>over top-20, askable at home"]
-        KB --> RANK --> IG
-    end
-
-    subgraph OUT["5 · Voice out & records"]
-        direction LR
-        Q["Question writer<br/>LLM: plain yes/no question<br/>in caller's language"]
-        TTS["Sarvam Bulbul v3 voice<br/>11 native + 11 nearest-script<br/>(browser speech fallback)"]
-        DB[("SQLite<br/>patients · calls · turns<br/>observations · labs · flags")]
-        BRIEF["Doctor brief<br/>timeline · top-3 · tests<br/>verbatim quotes · PDF"]
-    end
-
-    MIC --> WISPR & SARV & WEB
-    PHONE -->|"transcript after call"| LLM
-    WISPR --> LLM
-    SARV --> LLM
-    WEB --> LEX
-    GROUND -->|"present / absent HPO terms"| DB
-    DB --> RANK
-    IG --> Q --> TTS -->|"next turn"| MIC
-    IG -.->|"pre-call question plan"| PHONE
-    RANK --> BRIEF
-    DB --> BRIEF
-    LLM -.->|"emergency"| FLAG["🚨 108/112 + red flag"]
-```
+![Jeevani technical pipeline: voice in, speech to text, understand, reason, speak and record](docs/pipeline.png)
 
 **Main files:**
 - **Dialogue** (`backend/app/dialogue.py`): a state machine running greeting → consent → open question → adaptive questions → labs → read-back → close.
