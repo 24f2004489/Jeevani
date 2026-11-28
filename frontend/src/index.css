@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+body { font-family: Inter, "Noto Sans", system-ui, sans-serif; }
+.native { font-family: "Noto Sans", Inter, system-ui, sans-serif; }
+
+@keyframes ring { 0% { transform: scale(1); opacity: .55 } 100% { transform: scale(1.9); opacity: 0 } }
+.pulse-ring::before, .pulse-ring::after {
+  content: ""; position: absolute; inset: 0; border-radius: 9999px; background: currentColor;
+  animation: ring 1.8s ease-out infinite;
+}
+.pulse-ring::after { animation-delay: .9s; }
+@keyframes dots { 0%, 80%, 100% { opacity: .2 } 40% { opacity: 1 } }
+.dot { animation: dots 1.2s infinite; }
+.dot:nth-child(2) { animation-delay: .2s } .dot:nth-child(3) { animation-delay: .4s }
+.bar { transition: width .7s cubic-bezier(.2,.8,.2,1); }
+.chip-in { animation: chip .45s ease-out; }
+@keyframes chip { from { transform: translateY(6px) scale(.96); opacity: 0 } to { transform: none; opacity: 1 } }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .print-page { box-shadow: none !important; border: none !important; margin: 0 !important; max-width: none !important; }
+}

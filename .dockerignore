@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+**/node_modules
+frontend/dist
+data/raw
+**/__pycache__
+backend/app/data
+.git
+.claude
