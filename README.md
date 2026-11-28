@@ -18,7 +18,7 @@
 
 ## The problem
 
-![For many families in India, a simple question takes years: recurring fevers and multiple hospital visits with no clear answer; 5–7 years to a diagnosis; 70 million Indians live with rare diseases](docs/images/problem.png)
+![For many families in India, a simple question takes years: recurring fevers and multiple hospital visits with no clear answer; 5–7 years to a diagnosis; 70 million Indians live with rare diseases; the cost: years lost to waiting, and some children run out of time](docs/images/problem.png)
 
 A child in a small Kerala town has recurring fevers and missed milestones. Over four years the family visits six hospitals.
 Every doctor gets ten minutes and a folder of scattered paper reports, and nobody sees the pattern.
