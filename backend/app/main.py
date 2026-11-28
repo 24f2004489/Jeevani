@@ -140,12 +140,17 @@ async def turn(cid: int, text: str | None = Form(None), audio: UploadFile | None
     if st.done:
         raise HTTPException(409, "call already ended")
     async with dialogue.lock(cid):
-        heard_lang = None
+        heard_lang, res = None, None
         if audio is not None:
-            if not providers.sarvam_key():
-                raise HTTPException(400, "SARVAM_API_KEY not set: use browser speech recognition")
+            if not (providers.sarvam_key() or providers.wispr_key()):
+                raise HTTPException(400, "Speech key not set (SARVAM_API_KEY / WISPR_API_KEY): use browser speech recognition")
             data = await audio.read()
-            res = await providers.stt(data, audio.filename or "speech.webm", st.language)
+            pat = db.one("SELECT name, caregiver FROM patients WHERE id=?", st.patient_id) or {}
+            last = db.one("SELECT text FROM turns WHERE call_id=? AND role='agent' ORDER BY id DESC LIMIT 1", cid)
+            ctx = {"dictionary_context": [w for w in (pat.get("name"), pat.get("caregiver")) if w],
+                   "conversation": {"id": f"call-{cid}",
+                                    "messages": [{"role": "assistant", "content": last["text"]}] if last else []}}
+            res = await providers.stt(data, audio.filename or "speech.webm", st.language, ctx)
             text = (res or {}).get("transcript", "")
             heard_lang = (res or {}).get("language_code")
             if not text.strip():
@@ -155,6 +160,7 @@ async def turn(cid: int, text: str | None = Form(None), audio: UploadFile | None
         out = await dialogue.handle_turn(st, text.strip() or "__silence__")
         out["heard"]["transcript"] = None if text == "__silence__" else text
         out["heard"]["language"] = heard_lang
+        out["heard"]["stt"] = (res or {}).get("provider") if audio is not None else "browser"
         return out
 
 

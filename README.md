@@ -33,6 +33,7 @@ Add keys for the full experience. Copy `.env.example` to `.env` and fill in the 
 | Key | Enables |
 |---|---|
 | `SARVAM_API_KEY` | Saaras v3 speech-to-text (22 languages + auto-detect), Bulbul v3 voice, translation, `sarvam-105b` understanding |
+| `WISPR_API_KEY` | Wispr Flow Voice API as the speech-to-text engine (cleans fillers and self-corrections, uses the question just asked as context); Sarvam stays as fallback |
 | `HF_TOKEN` | Backup LLM (Llama-3.3-70B via Hugging Face) |
 
 If a feature needs a key that is missing, the header shows "key not set" and the app degrades gracefully.

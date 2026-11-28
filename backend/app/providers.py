@@ -1,6 +1,7 @@
 """External AI providers. Every call degrades gracefully when a key is missing."""
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -30,6 +31,7 @@ def hf_key() -> str:
 def status() -> dict:
     return {
         "sarvam": bool(sarvam_key()),
+        "wispr": bool(wispr_key()),
         "llm": bool(sarvam_key() or hf_key()),
         "llm_provider": "sarvam-105b" if sarvam_key() else ("huggingface" if hf_key() else None),
         "twilio": bool(_env("TWILIO_ACCOUNT_SID") and (_env("TWILIO_AUTH_TOKEN") or _env("TWILIO_API_KEY_SECRET"))
@@ -48,8 +50,43 @@ def client() -> httpx.AsyncClient:
 
 
 # ---------------- speech ----------------
-async def stt(audio: bytes, filename: str, language: str | None) -> dict | None:
-    """Sarvam Saaras v3. Returns {transcript, language_code} or None if no key."""
+WISPR_URL = "https://platform-api.wisprflow.ai/api/v1/dash/api"
+# ISO 639-1 codes Wispr Flow accepts; languages without one (Bodo, Dogri, Konkani, Maithili,
+# Manipuri, Santali) always go to Sarvam.
+WISPR_LANG = {"en-IN": "en", "hi-IN": "hi", "bn-IN": "bn", "ta-IN": "ta", "te-IN": "te", "mr-IN": "mr",
+              "gu-IN": "gu", "kn-IN": "kn", "ml-IN": "ml", "od-IN": "or", "pa-IN": "pa", "as-IN": "as",
+              "ur-IN": "ur", "ne-IN": "ne", "sa-IN": "sa", "sd-IN": "sd", "ks-IN": "ks"}
+
+
+def wispr_key() -> str:
+    return _env("WISPR_API_KEY")
+
+
+async def wispr_stt(wav: bytes, language: str | None, context: dict | None) -> dict | None:
+    """Wispr Flow Voice API (REST, 16 kHz WAV). Flow cleans up fillers and self-corrections,
+    and uses context (the question just asked, patient name, medical words) for accuracy."""
+    code = WISPR_LANG.get(language or "")
+    if not wispr_key() or not code:
+        return None
+    body = {"audio": base64.b64encode(wav).decode(), "language": [code, "en"] if code != "en" else ["en"],
+            "context": {"app": {"name": "Jeevani health check-in", "type": "ai"}, **(context or {})}}
+    r = await client().post(WISPR_URL, json=body, headers={"Authorization": f"Bearer {wispr_key()}"})
+    r.raise_for_status()
+    j = r.json()
+    return {"transcript": j.get("text", ""), "language_code": language, "provider": "wispr",
+            "detected": j.get("detected_language")}
+
+
+async def stt(audio: bytes, filename: str, language: str | None, context: dict | None = None) -> dict | None:
+    """Wispr Flow when WISPR_API_KEY is set (and the language has an ISO code), else Sarvam Saaras v3.
+    Returns {transcript, language_code, provider} or None if no speech key is set."""
+    if wispr_key() and filename.endswith(".wav"):
+        try:
+            res = await wispr_stt(audio, language, context)
+            if res and res["transcript"].strip():
+                return res
+        except Exception as e:  # noqa: BLE001
+            log.warning("wispr stt failed, falling back to sarvam: %s", e)
     if not sarvam_key():
         return None
     files = {"file": (filename, audio, "audio/wav" if filename.endswith(".wav") else "audio/webm")}
@@ -62,7 +99,8 @@ async def stt(audio: bytes, filename: str, language: str | None) -> dict | None:
                                 headers={"api-subscription-key": sarvam_key()})
     r.raise_for_status()
     j = r.json()
-    return {"transcript": j.get("transcript", ""), "language_code": j.get("language_code") or language}
+    return {"transcript": j.get("transcript", ""), "language_code": j.get("language_code") or language,
+            "provider": "sarvam"}
 
 
 async def tts(text: str, language: str, speaker: str | None = None) -> str | None:

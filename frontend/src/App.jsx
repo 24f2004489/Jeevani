@@ -62,6 +62,7 @@ export default function App() {
             <a href="#/about" className="hover:text-leaf-700">How it works</a>
           </nav>
           <div className="flex flex-wrap justify-end gap-1.5">
+            {p?.wispr && <StatusPill ok label="Wispr Flow ears" />}
             {p && <StatusPill ok={p.sarvam} label="Sarvam voice" offLabel="Browser voice (key not set)" />}
             {p && <StatusPill ok={p.llm} label={`AI: ${p.llm_provider}`} offLabel="Offline lexicon (key not set)" />}
           </div>

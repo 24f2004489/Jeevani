@@ -6,6 +6,7 @@ services:
     environment:
       # All optional. Without keys the app still runs fully (browser speech + offline lexicon).
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      WISPR_API_KEY: ${WISPR_API_KEY:-}
       HF_TOKEN: ${HF_TOKEN:-}
       HF_MODEL: ${HF_MODEL:-meta-llama/Llama-3.3-70B-Instruct}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
