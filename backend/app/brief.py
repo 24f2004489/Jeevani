@@ -49,7 +49,7 @@ async def build_brief(pid: int) -> dict:
         day = datetime.fromtimestamp(o["ts"]).strftime("%d %b %Y")
         timeline.setdefault(day, []).append({
             "hpo": o["hpo"], "label": o["label"], "status": o["status"], "quote": o["quote"],
-            "quote_en": o["quote_en"], "source": o["source"], "confidence": o["confidence"]})
+            "quote_en": o["quote_en"], "source": o["source"], "confidence": o["confidence"], "onset": o.get("onset")})
 
     latest: dict[str, dict] = {}
     for o in obs:
@@ -73,5 +73,5 @@ async def build_brief(pid: int) -> dict:
         "ask_next_visit": diff["candidates"][0]["missing"] if diff["candidates"] else [],
         "kb": {"diseases": kb.n_diseases, "hpo_version": kb.hpo_version},
         "disclaimer": "Clinical decision support only, not a medical diagnosis. Every phenotype is shown with "
-                      "the caregiver's own words for verification.",
+                      "the caregiver's own words for verification. Demo data. Not medical advice.",
     }

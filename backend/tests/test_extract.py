@@ -30,6 +30,16 @@ def test_no_false_emergency():
     assert not detect_emergency("he had a mild fever yesterday")
 
 
+@pytest.mark.parametrize("text,kind", [
+    ("what disease does he have", "diagnosis"),
+    ("what illness is this", "diagnosis"),
+    ("what medicine should I give", "treatment"),
+    ("which treatment should we use", "treatment"),
+])
+def test_offline_classifier_recognizes_doctor_questions(kb, text, kind):
+    assert lexicon_extract(kb, text, None).question_type == kind
+
+
 @pytest.mark.parametrize("text,intent", [("haan", "yes"), ("ഇല്ല", "no"), ("नहीं", "no"), ("അതെ", "yes")])
 def test_yes_no_in_indian_languages(kb, text, intent):
     assert lexicon_extract(kb, text, None).intent == intent
@@ -39,6 +49,16 @@ def test_colloquial_symptoms_and_negation(kb):
     ex = lexicon_extract(kb, "is hafte bukhar aaya, dauraa nahi pada", None)
     found = {s["hpo"]: s["status"] for s in ex.symptoms}
     assert found.get("HP:0001945") == "present"   # bukhar -> Fever
+
+
+def test_malayalam_english_scan_sentence_and_hb_value_extract_offline(kb):
+    mixed = lexicon_extract(kb, "ഇന്നലെ പനി ഉണ്ടായിരുന്നു. scan report-ൽ spleen size 15 cm ആണ്.", None)
+    found = {s["hpo"]: s for s in mixed.symptoms}
+    assert found["HP:0001945"]["onset"] == "yesterday"
+    assert found["HP:0001744"]["quote"] == "spleen size 15 cm"
+    hb = lexicon_extract(kb, "Hb 8.2", None)
+    assert hb.labs == [{"test": "Hemoglobin", "value": "8.2", "unit": "g/dL"}]
+    assert any(s["hpo"] == "HP:0001903" and s["source"] == "lab" for s in hb.symptoms)
 
 
 def test_grounding_maps_labels_and_ids(kb):

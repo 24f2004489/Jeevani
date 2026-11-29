@@ -4,8 +4,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Inter"', '"Noto Sans"', "system-ui", "sans-serif"],
-        display: ['"Fraunces"', "Georgia", "serif"],
+        sans: ['"Inter"', '"Noto Sans Malayalam"', '"Noto Sans Devanagari"', '"Noto Sans Tamil"', "system-ui", "sans-serif"],
       },
       colors: {
         ink: "#1c1917",

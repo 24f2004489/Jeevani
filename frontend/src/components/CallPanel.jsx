@@ -1,31 +1,46 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { VoiceIO, browserRecognize } from "../voice.js";
+import { confirmLowConfidence, endCallAfterVoiceError, VoiceIO, browserRecognize } from "../voice.js";
 
 const STATE_LABEL = {
-  idle: "Ready to call",
+  idle: "Ready",
   connecting: "Connecting…",
-  speaking: "Jeevani is speaking",
-  listening: "Listening…",
-  thinking: "Understanding…",
+  speaking: "Speaking",
+  listening: "Listening",
+  thinking: "Thinking",
   ended: "Call ended",
 };
 
-function Wave({ level, active, color }) {
-  const bars = 28;
+const ANSWER = {
+  "ml-IN": "ഉത്തരം നൽകുക",
+  "hi-IN": "जवाब दें",
+  "ta-IN": "பதிலளிக்கவும்",
+};
+const IDLE_TEXT = {
+  "ml-IN": "ആരോഗ്യ വിവരങ്ങൾ പങ്കുവെക്കാനുള്ള കോൾ ആരംഭിക്കുക.",
+  "hi-IN": "स्वास्थ्य की जानकारी साझा करने के लिए कॉल शुरू करें।",
+  "ta-IN": "உடல்நலத் தகவலைப் பகிர அழைப்பைத் தொடங்குங்கள்.",
+};
+
+function Wave({ level, active, speaking, language }) {
+  const bars = 19;
+  const signal = Math.max(0, Math.min(1, Number(level) || 0));
   return (
-    <div className="flex h-12 items-center justify-center gap-[3px]">
-      {Array.from({ length: bars }).map((_, i) => {
-        const shape = Math.sin((i / bars) * Math.PI);
-        const h = active ? Math.max(4, Math.min(48, (level * 900 + 6) * shape * (0.6 + Math.random() * 0.5))) : 4;
-        return <span key={i} className={`w-[4px] rounded-full ${color} transition-all duration-75`} style={{ height: h }} />;
-      })}
+    <div className="voice-meter" aria-label={`${language?.native || "Voice"} · ${Math.round(signal * 100)}% input level`}>
+      <div className={`voice-bars ${active ? "is-active" : ""} ${speaking ? "is-speaking" : ""}`} aria-hidden="true">
+        {Array.from({ length: bars }).map((_, i) => {
+          const shape = 0.18 + Math.abs(Math.sin((i / (bars - 1)) * Math.PI)) * 0.82;
+          return <span key={i} style={{ height: `${Math.max(4, signal * shape * 34)}px`, "--bar-index": i }} />;
+        })}
+      </div>
+      <span className="voice-meter-static">Level {Math.round(signal * 100)}%</span>
     </div>
   );
 }
 
 export default function CallPanel({ patient, language, providers, onUpdate, onEnded }) {
   const [state, setState] = useState("idle");
+  const [phase, setPhase] = useState("idle");
   const [msgs, setMsgs] = useState([]);
   const [level, setLevel] = useState(0);
   const [error, setError] = useState(null);
@@ -39,7 +54,7 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
   const scroller = useRef(null);
   const useSarvam = providers?.sarvam;
 
-  useEffect(() => { scroller.current?.scrollTo({ top: 1e6, behavior: "smooth" }); }, [msgs, state]);
+  useEffect(() => { scroller.current?.scrollTo({ top: 1e6 }); }, [msgs, state]);
   useEffect(() => () => { abort.current = true; io.current?.close(); }, []);
 
   const push = (m) => setMsgs((xs) => [...xs, { ...m, key: Math.random() }]);
@@ -59,8 +74,15 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
       const blob = await io.current.listen({ abort });
       return blob ? { audio: blob } : { text: "__silence__" };
     }
-    const t = await browserRecognize(language?.browser || "en-IN");
-    return { text: t || "__silence__" };
+    const browserLang = language?.browser || "en-IN";
+    const listen = async () => {
+      setState("listening");
+      return browserRecognize(browserLang);
+    };
+    const result = await listen();
+    const text = await confirmLowConfidence(result, language?.code, async (prompt) =>
+      speak({ text: prompt, english: prompt, browser_lang: browserLang }), listen);
+    return { text };
   }
 
   async function run() {
@@ -75,6 +97,7 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
       io.current.onLevel = (l) => setLevel(l);
       const first = await api.startCall(patient.id);
       callId.current = first.call_id;
+      setPhase(first.phase);
       onUpdate && onUpdate(first);
       await speak(first.agent);
       let done = false;
@@ -83,6 +106,7 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
         if (abort.current) break;
         setState("thinking");
         const res = input.audio ? await api.turnAudio(callId.current, input.audio) : await api.turnText(callId.current, input.text);
+        setPhase(res.phase);
         if (res.heard?.transcript) push({ role: "caller", text: res.heard.transcript, english: res.heard.english });
         onUpdate && onUpdate(res);
         if (res.emergency) setEmergency(true);
@@ -91,6 +115,7 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
       }
     } catch (e) {
       setError(e.message || String(e));
+      await endCallAfterVoiceError(api.endCall, callId.current);
     } finally {
       setState("ended");
       onEnded && onEnded();
@@ -106,85 +131,92 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
   }
 
   const live = !["idle", "ended"].includes(state);
-  const color = state === "speaking" ? "bg-clay-500" : state === "listening" ? "bg-leaf-500" : "bg-stone-300";
+  const latestAgent = [...msgs].reverse().find((m) => m.role === "agent");
+  const latestCaller = [...msgs].reverse().find((m) => m.role === "caller");
+  const isSpeaking = state === "speaking";
+  const isListening = state === "listening";
+  const answerLabel = ANSWER[language?.code] || "Answer";
+  const isReadback = phase === "readback";
+  const readbackText = latestAgent?.text
+    ?.replace(/^Let me check that I understood\.\s*/i, "")
+    ?.replace(/^ഞാൻ ശരിയായി മനസ്സിലാക്കിയോ എന്ന് നോക്കട്ടെ\.\s*/u, "")
+    ?.replace(/\s+Is that right\?\s*$/i, "")
+    ?.replace(/\s+ശരിയാണോ\??\s*$/u, "");
+  const readbackLines = isReadback && readbackText
+    ? readbackText.split(/(?<=\.)\s+(?=(?:There was|Report values:))/i).filter(Boolean)
+    : [];
+  const readbackConfirmation = latestAgent?.text?.includes("ശരിയാണോ") ? "ശരിയാണോ?" : "Is that right?";
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
-      <div className="border-b border-stone-100 bg-gradient-to-br from-leaf-900 to-leaf-700 px-5 py-4 text-white">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-xs uppercase tracking-wider text-leaf-100/80">Weekly check-in · {useSarvam ? "Sarvam voice" : "browser voice"}</div>
-            <div className="text-lg font-semibold">{patient.caregiver || "Caregiver"} · {patient.phone || "—"}</div>
-            <div className="native text-sm text-leaf-100">{language?.native} {language && !language.native_tts && useSarvam ? "· approximate voice" : ""}</div>
-          </div>
-          <div className="text-right">
-            <div className="text-sm font-medium">{STATE_LABEL[state]}</div>
-          </div>
+    <section className="call-stage" aria-label="Voice check-in">
+      <div className="call-heading">
+        <div className="call-person">
+          <h2>{patient.name}</h2>
+          <span className="language-chip native">{language?.native || language?.name || patient.language}</span>
         </div>
-        <div className="mt-2"><Wave level={level} active={state === "listening" || state === "speaking"} color={state === "speaking" ? "bg-clay-400" : "bg-white/90"} /></div>
+        <p className="call-context">{[patient.age, patient.sex].filter(Boolean).join(" · ")}</p>
       </div>
 
       {emergency && (
-        <div className="bg-red-600 px-5 py-3 text-sm font-semibold text-white">
-          ⚠ Emergency words detected — family told to go to the nearest hospital / call 108 or 112. Red flag raised for the doctor.
+        <div className="emergency-notice" role="alert">
+          Take {patient.name} to the nearest hospital now. Call 108.
         </div>
       )}
 
-      <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto px-5 py-4" style={{ minHeight: 320, maxHeight: 520 }}>
-        {msgs.length === 0 && state === "idle" && (
-          <div className="flex h-full flex-col items-center justify-center py-10 text-center text-stone-500">
-            <p className="max-w-sm text-sm">
-              Press call. Jeevani greets the family in <b>{language?.name}</b>, asks for consent, then asks one short
-              question at a time. Just speak — no buttons, no typing.
-            </p>
-          </div>
-        )}
-        {msgs.map((m) => (
-          <div key={m.key} className={`chip-in flex ${m.role === "agent" ? "justify-start" : "justify-end"}`}>
-            <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${m.role === "agent" ? "rounded-tl-sm bg-stone-100" : "rounded-tr-sm bg-leaf-600 text-white"}`}>
-              <div className="native text-[15px] leading-snug">{m.text}</div>
-              {m.english && m.english !== m.text && (
-                <div className={`mt-1 text-xs ${m.role === "agent" ? "text-stone-500" : "text-leaf-100"}`}>{m.english}</div>
-              )}
-            </div>
-          </div>
-        ))}
-        {state === "thinking" && (
-          <div className="flex justify-start"><div className="rounded-2xl bg-stone-100 px-4 py-3 text-stone-500">
-            <span className="dot">●</span> <span className="dot">●</span> <span className="dot">●</span></div></div>
-        )}
-      </div>
-
-      {error && <div className="mx-5 mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
-
-      <div className="border-t border-stone-100 px-5 py-4">
-        {typing && live && state === "listening" && (
-          <form className="mb-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { typedResolve.current?.(draft.trim()); setDraft(""); } }}>
-            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type what the caregiver says…"
-              className="native flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-            <button className="rounded-lg bg-stone-800 px-3 text-sm text-white">Send</button>
-          </form>
-        )}
-        <div className="flex items-center justify-between gap-3">
-          <label className="flex items-center gap-2 text-xs text-stone-400">
-            <input type="checkbox" checked={typing} onChange={(e) => setTyping(e.target.checked)} disabled={live} />
-            staff test mode (type instead of speak)
-          </label>
-          {!live ? (
-            <button onClick={run} className="relative flex items-center gap-2 rounded-full bg-leaf-600 px-6 py-3 font-semibold text-white shadow-lg shadow-leaf-600/30 hover:bg-leaf-700">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11.4 11.4 0 003.6.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1z" /></svg>
-              {state === "ended" ? "Call again" : "Start check-in call"}
-            </button>
-          ) : (
-            <div className="flex items-center gap-3">
-              <span className={`relative inline-flex h-3 w-3 ${state === "listening" ? "text-leaf-500 pulse-ring" : ""}`}>
-                <span className={`relative h-3 w-3 rounded-full ${color}`} />
-              </span>
-              <button onClick={hangUp} className="rounded-full bg-red-600 px-6 py-3 font-semibold text-white hover:bg-red-700">End call</button>
-            </div>
+      <div ref={scroller} className="call-content" aria-live="polite">
+        <p className={`call-status ${emergency ? "is-emergency" : ""}`}>{STATE_LABEL[state]}</p>
+        <div className={`call-question native ${isReadback ? "is-readback" : ""}`}>
+          {isReadback ? (
+            <>
+              <ul className="call-readback-list">{readbackLines.map((line, i) => <li key={i}>{line}</li>)}</ul>
+              <span className={`call-confirmation ${readbackConfirmation === "ശരിയാണോ?" ? "native" : ""}`}>{readbackConfirmation}</span>
+            </>
+          ) : latestAgent?.text || (state === "idle" ? IDLE_TEXT[language?.code] || `Start a check-in call with ${patient.name}.` : "")}
+          {!isReadback && latestAgent?.english && latestAgent.english !== latestAgent.text && (
+            <span className="call-translation">{latestAgent.english}</span>
           )}
         </div>
+        <div className="call-caption native" aria-live="polite">
+          <span className="caption-label">{latestCaller ? "You said" : "Your words"}</span>
+          <span>{latestCaller?.text || "Your words will appear here as the call continues."}</span>
+        </div>
+        {state === "thinking" && <div className="thinking-dots" aria-label="Thinking"><i /><i /><i /></div>}
       </div>
-    </div>
+
+      {error && (
+        <div className="call-error" role="status">
+          <span>Voice unavailable. {error}</span>
+          <a href="#type-mode">Type instead</a>
+        </div>
+      )}
+
+      <div className="call-controls">
+        <div className={`voice-pill ${error ? "has-error" : ""} ${state === "thinking" && !error ? "is-thinking" : ""}`}>
+          {live ? (
+            <>
+              {state === "thinking" ? <div className="pill-thinking" aria-label="Thinking"><i /><i /><i /></div> :
+                <Wave level={level} active={isSpeaking || (isListening && level > 0)} speaking={isSpeaking} language={language} />}
+              <span className="pill-state">{isListening ? "Listening" : isSpeaking ? "Speaking" : state === "connecting" ? "Connecting" : ""}</span>
+              <button type="button" onClick={hangUp} className="pill-end">End call</button>
+            </>
+          ) : error ? (
+            <span className="pill-error-label">Voice unavailable</span>
+          ) : (
+            <button type="button" onClick={run} className="pill-answer">{answerLabel}</button>
+          )}
+        </div>
+        <label id="type-mode" className="type-mode">
+          <input type="checkbox" checked={typing} onChange={(e) => setTyping(e.target.checked)} disabled={live} />
+          Type instead
+        </label>
+        {typing && live && state === "listening" && (
+          <form className="typing-form" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { typedResolve.current?.(draft.trim()); setDraft(""); } }}>
+            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type what the caregiver says…"
+              className="native" aria-label="Type what the caregiver says" />
+            <button type="submit">Send</button>
+          </form>
+        )}
+      </div>
+    </section>
   );
 }

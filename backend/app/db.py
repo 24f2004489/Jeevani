@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS observations (
   call_id INTEGER, hpo TEXT NOT NULL, label TEXT NOT NULL,
   status TEXT NOT NULL,             -- present | absent
   quote TEXT, quote_en TEXT, confidence REAL, source TEXT,
-  ts REAL NOT NULL
+  onset TEXT, ts REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS labs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,6 +67,10 @@ def con() -> sqlite3.Connection:
     if _con is None:
         _con = connect()
         _con.executescript(SCHEMA)
+        columns = {row["name"] for row in _con.execute("PRAGMA table_info(observations)")}
+        if "onset" not in columns:
+            _con.execute("ALTER TABLE observations ADD COLUMN onset TEXT")
+            _con.commit()
     return _con
 
 

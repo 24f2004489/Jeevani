@@ -134,18 +134,57 @@ export class VoiceIO {
 export function browserRecognize(lang, { noSpeechMs = 9000 } = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return Promise.reject(new Error("This browser has no speech recognition. Use Chrome, or set SARVAM_API_KEY."));
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const r = new SR();
     r.lang = lang;
     r.interimResults = false;
     r.maxAlternatives = 1;
-    let text = null;
+    let result = null;
+    let failure = null;
     const t = setTimeout(() => r.abort(), noSpeechMs + 15000);
-    r.onresult = (e) => { text = e.results[0][0].transcript; };
-    r.onerror = () => {};
-    r.onend = () => { clearTimeout(t); resolve(text); };
+    r.onresult = (e) => {
+      const alternative = e.results[0][0];
+      result = { transcript: alternative.transcript, confidence: Number.isFinite(alternative.confidence) ? alternative.confidence : null };
+    };
+    r.onerror = (e) => {
+      if (!['no-speech', 'aborted'].includes(e.error)) failure = new Error(`Speech recognition failed: ${e.error || "unknown error"}`);
+    };
+    r.onend = () => {
+      clearTimeout(t);
+      if (failure) reject(failure);
+      else resolve(result);
+    };
     r.start();
   });
+}
+
+export async function endCallAfterVoiceError(endCall, callId) {
+  if (!callId) return;
+  try { await endCall(callId); } catch { /* the session is already unavailable */ }
+}
+
+function answerIntent(text) {
+  const value = (text || "").trim().toLowerCase();
+  if (["അതെ", "ഉണ്ട്", "ശരി"].includes(value) || /^(yes|yeah|yep|haan|han)\b/i.test(value)) return "yes";
+  if (["ഇല്ല", "അല്ല"].includes(value) || /^(no|nope|nahi)\b/i.test(value)) return "no";
+  return null;
+}
+
+export async function confirmLowConfidence(result, language, speak, listen, threshold = 0.65) {
+  if (!result?.transcript) return "__silence__";
+  if (!Number.isFinite(result.confidence) || result.confidence >= threshold) return result.transcript;
+
+  const prompt = language === "ml-IN"
+    ? `ഞാൻ കേട്ടത്: ${result.transcript}. ശരിയാണെങ്കിൽ അതെ എന്ന് പറയൂ. അല്ലെങ്കിൽ വീണ്ടും പറയൂ.`
+    : `I heard: ${result.transcript}. If that is right, say yes. Otherwise, say it again.`;
+  await speak(prompt);
+  const confirmation = await listen();
+  if (answerIntent(confirmation?.transcript) === "yes") return result.transcript;
+  if (answerIntent(confirmation?.transcript) !== "no") return "__silence__";
+
+  await speak(language === "ml-IN" ? "ശരി. ദയവായി വീണ്ടും പറയൂ." : "Okay. Please say it again.");
+  const replacement = await listen();
+  return replacement?.transcript || "__silence__";
 }
 
 function encodeWav(chunks, rate) {

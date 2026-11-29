@@ -11,25 +11,25 @@ const STEPS = [
 
 export default function About({ config }) {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
-      <h1 className="font-display text-4xl text-leaf-900">How Jeevani works</h1>
-      <p className="mt-3 max-w-3xl text-stone-600">
+    <div className="about-page">
+      <h1>How Jeevani works</h1>
+      <p>
         India has an estimated 70 million people living with a rare disease, and families often wait 5–7 years for a
         diagnosis. The history that would reveal the pattern exists only in what a caregiver can say. Jeevani collects it,
         by voice, every week.
       </p>
-      <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="about-steps">
         {STEPS.map(([t, d], i) => (
-          <div key={t} className="rounded-2xl border border-stone-200 bg-white p-5">
-            <div className="text-xs font-semibold text-clay-600">0{i + 1}</div>
-            <div className="mt-1 text-lg font-semibold">{t}</div>
-            <p className="mt-1 text-sm text-stone-600">{d}</p>
+          <div key={t} className="about-step">
+            <div className="about-step-index">0{i + 1}</div>
+            <h2>{t}</h2>
+            <p>{d}</p>
           </div>
         ))}
       </div>
-      <div className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
-        <h2 className="mb-2 font-semibold text-ink">Safety by design</h2>
-        <ul className="list-disc space-y-1 pl-5">
+      <div className="about-safety">
+        <h2>Safety by design</h2>
+        <ul>
           <li>Never names a disease or a probability to the family; diagnosis and treatment questions are deferred to the doctor.</li>
           <li>Emergency words in any supported language stop the call with 108 / 112 advice and raise a red flag.</li>
           <li>Unclear answers are asked again; the call reads back what it understood before closing.</li>
@@ -37,7 +37,7 @@ export default function About({ config }) {
         </ul>
       </div>
       {config && (
-        <p className="mt-6 text-xs text-stone-400">
+        <p className="knowledge-note">
           Knowledge base: HPO {config.kb.hpo_version}, {config.kb.phenotypes.toLocaleString("en-IN")} phenotypes,{" "}
           {config.kb.diseases.toLocaleString("en-IN")} Orphanet diseases. Works without API keys using browser speech and an
           offline multilingual lexicon; adds Sarvam voice and LLM understanding when keys are set.

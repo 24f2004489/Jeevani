@@ -77,7 +77,7 @@ LEXICON.pop("HP:0001263_", None)
 
 # Deterministic lab rules (paediatric-safe thresholds kept conservative); value must be read back
 LAB_RULES = [
-    (r"h(a)?emoglobin|hb|hgb", lambda v: v < 11, "HP:0001903"),          # anaemia
+    (r"h(a)?emoglobin|(?<![a-z])hb(?![a-z])|hgb", lambda v: v < 11, "HP:0001903"),  # anaemia
     (r"platelet|plt", lambda v: (v * 1000 if v < 1000 else v) < 150000, "HP:0001873"),  # thrombocytopenia
     (r"wbc|white|tlc|leu[ck]ocyte", lambda v: (v * 1000 if v < 100 else v) < 4000, "HP:0001882"),  # leukopenia
     (r"bilirubin", lambda v: v > 1.5, "HP:0002904"),                         # hyperbilirubinaemia
@@ -87,6 +87,25 @@ LAB_RULES = [
     (r"creatinine", lambda v: v > 1.3, "HP:0003259"),
     (r"glucose|sugar", lambda v: v < 60, "HP:0001943"),                      # hypoglycaemia
 ]
+
+DIAGNOSIS_QUESTIONS = re.compile(
+    r"\bwhat (?:disease|illness|condition)\b|\bwhat does .{1,40} have\b|\bwhat is .{1,30} diagnosis\b|"
+    r"\bwhich disease\b|\bdiagnos(?:is|e)\b|എന്ത് രോഗം|ഏത് രോഗം|എന്താണ് രോഗം",
+    re.I,
+)
+TREATMENT_QUESTIONS = re.compile(
+    r"\bwhat (?:medicine|medication|drug|tablet|treatment)\b|\bwhich (?:medicine|drug|treatment)\b|"
+    r"\bhow (?:should|can) (?:i|we) treat\b|\bshould .{1,30} take\b|മരുന്ന് കൊടുക്കണം|ഏത് മരുന്ന്|എന്ത് മരുന്ന്|ചികിത്സ",
+    re.I,
+)
+
+
+def classify_question(text: str) -> str | None:
+    if TREATMENT_QUESTIONS.search(text):
+        return "treatment"
+    if DIAGNOSIS_QUESTIONS.search(text):
+        return "diagnosis"
+    return None
 
 
 def interpret_lab(test: str, value: str) -> str | None:
@@ -101,6 +120,56 @@ def interpret_lab(test: str, value: str) -> str | None:
         if re.search(pat, test.lower()):
             return hpo if rule(v) else None
     return None
+
+
+def _reported_onset(text: str) -> str | None:
+    for pattern, value in ((r"day before yesterday|two days ago|മിനിഞ്ഞാന്ന്", "two days ago"),
+                           (r"yesterday|last night|ഇന്നലെ", "yesterday"),
+                           (r"today|ഇന്ന്", "today"),
+                           (r"last week|കഴിഞ്ഞ ആഴ്ച", "last week")):
+        if re.search(pattern, text, re.I):
+            return value
+    return None
+
+
+def extract_report_values(kb: KB, text: str) -> tuple[list[dict], list[dict]]:
+    """Extract common numeric results and organ measurements from code-mixed speech."""
+    labs = []
+    symptoms = []
+    numeric = r"([0-9]+(?:\.[0-9]+)?)"
+    lab_patterns = (
+        ("Hemoglobin", rf"(?<![a-z])(?:haemoglobin|hemoglobin|hgb|hb)(?![a-z]).{{0,16}}?{numeric}\s*([a-zμ/µ0-9^%]+)?"),
+        ("Platelet count", rf"(?<![a-z])(?:platelets?|plt)(?:\s+count)?\s*(?:(?:is|:|=|of)\s*)?{numeric}\s*([a-zμ/µ0-9^%]+)?"),
+    )
+    for test, pattern in lab_patterns:
+        match = re.search(pattern, text, re.I)
+        if not match:
+            continue
+        value, unit = match.group(1), match.group(2)
+        if test == "Hemoglobin":
+            unit = unit or "g/dL"
+        elif not unit:
+            unit = "thousand/µL" if float(value) < 1000 else "/µL"
+        lab = {"test": test, "value": value, "unit": unit}
+        labs.append(lab)
+        hpo = interpret_lab(test, value)
+        term = kb.lookup(hpo) if hpo else None
+        if term is not None:
+            quote = match.group(0).strip()
+            symptoms.append({"hpo": hpo, "label": kb.labels[term], "status": "present", "quote": quote,
+                             "quote_en": quote, "confidence": 0.8, "source": "lab"})
+
+    for _organ, hpo, aliases in (
+        ("spleen", "HP:0001744", r"spleen(?:ic)?\s*(?:size)?"),
+        ("liver", "HP:0002240", r"liver\s*(?:size)?"),
+    ):
+        match = re.search(rf"{aliases}\s*(?:(?:is|of|:|=)\s*)?{numeric}\s*cm\b", text, re.I)
+        term = kb.lookup(hpo) if match else None
+        if term is not None:
+            quote = match.group(0).strip()
+            symptoms.append({"hpo": hpo, "label": kb.labels[term], "status": "present", "quote": quote,
+                             "quote_en": quote, "confidence": 0.8, "source": "report"})
+    return labs, symptoms
 
 
 @dataclass
@@ -154,6 +223,7 @@ def ground(kb: KB, label: str) -> tuple[int, float] | None:
 
 def lexicon_extract(kb: KB, text: str, pending: int | None) -> Extraction:
     ex = Extraction(english=text)
+    ex.question_type = classify_question(text)
     has_yes, has_no = _contains(text, YES), _contains(text, NO)
     if has_no and not has_yes:
         ex.intent = "no"
@@ -171,8 +241,12 @@ def lexicon_extract(kb: KB, text: str, pending: int | None) -> Extraction:
                                      + r"|" + re.escape(w.lower()) + r"\s*\S*\s*(nahi|नहीं|ഇല്ല|ഉണ്ടായില്ല|இல்லை|లేదు|ಇಲ್ಲ|না|নেই)",
                                      text.lower()))
                 ex.symptoms.append({"hpo": hpo, "label": kb.labels[i], "status": "absent" if neg else "present",
-                                    "quote": w, "confidence": 0.7, "source": "lexicon"})
+                                    "quote": w, "confidence": 0.7, "source": "lexicon",
+                                    "onset": _reported_onset(text)})
                 break
+    ex.labs, report_symptoms = extract_report_values(kb, text)
+    known = {s["hpo"] for s in ex.symptoms}
+    ex.symptoms.extend(s for s in report_symptoms if s["hpo"] not in known)
     ex.emergency = detect_emergency(text)
     return ex
 
@@ -254,5 +328,10 @@ async def extract(kb: KB, text: str, language: str, phase: str, pending: int | N
         ex.symptoms += [s for s in lx.symptoms if s["hpo"] not in have and s["hpo"] != (kb.term_ids[pending] if pending is not None else None)]
         if ex.intent == "other" and lx.intent in ("yes", "no"):
             ex.intent = lx.intent
+        if ex.question_type is None:
+            ex.question_type = lx.question_type
+        seen_labs = {(str(lab.get("test")).lower(), str(lab.get("value"))) for lab in ex.labs}
+        ex.labs.extend(lab for lab in lx.labs
+                       if (str(lab.get("test")).lower(), str(lab.get("value"))) not in seen_labs)
     ex.emergency = ex.emergency or emergency
     return ex
