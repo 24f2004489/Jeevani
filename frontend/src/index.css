@@ -189,13 +189,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .call-content { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: 30px 0 20px; text-align: center; }
 .call-status { margin: 0 0 16px; color: var(--muted); font-size: .75rem; letter-spacing: .07em; text-transform: uppercase; }
 .call-status.is-emergency { color: var(--emergency); }
-.call-question { max-width: 760px; min-height: 1.7em; font-size: clamp(1.45rem, 3.3vw, 2.65rem); font-weight: 500; letter-spacing: -.03em; line-height: 1.65; text-wrap: pretty; }
+.call-question { width: 100%; max-width: 760px; min-width: 0; min-height: 1.7em; overflow-wrap: anywhere; font-size: clamp(1.45rem, 3.3vw, 2.65rem); font-weight: 500; letter-spacing: -.03em; line-height: 1.65; text-wrap: pretty; }
 .call-question.is-readback { width: min(100%, 720px); font-size: clamp(1.15rem, 2.2vw, 1.55rem); letter-spacing: -.01em; }
 .call-readback-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; text-align: left; white-space: normal; }
 .call-readback-list li { padding: 3px 0; }
 .call-confirmation { display: block; margin-top: 18px; color: var(--muted); font-size: .86em; font-weight: 400; line-height: 1.6; }
 .call-translation { display: block; margin-top: 12px; color: var(--muted); font-family: Inter, system-ui, sans-serif; font-size: .55em; font-weight: 400; letter-spacing: 0; line-height: 1.6; }
-.call-caption { display: flex; flex-direction: column; gap: 2px; min-height: 58px; max-width: 650px; margin-top: 28px; color: var(--muted); font-size: .95rem; line-height: 1.7; }
+.call-caption { display: flex; flex-direction: column; gap: 2px; min-height: 58px; max-width: 650px; min-width: 0; margin-top: 28px; color: var(--muted); font-size: .95rem; line-height: 1.7; overflow-wrap: anywhere; }
 .caption-label { color: var(--muted); font-family: Inter, system-ui, sans-serif; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }
 .emergency-notice { margin: 20px 0 0; padding: 12px 0; border-block: 1px solid var(--emergency); color: var(--emergency); font-size: .9rem; }
 .app-shell:has(.emergency-notice) > .app-header,
@@ -239,7 +239,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   color: white;
   transition: transform 180ms ease, opacity 180ms ease;
 }
-.voice-pill.is-thinking { width: min(100%, 310px); justify-content: center; padding: 0; transform: scaleX(.24); }
+.voice-pill.is-idle { padding: 6px; }
+.voice-pill.is-thinking { width: 150px; min-width: 150px; flex: 0 0 150px; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 14px; transform: none; }
+.voice-pill.is-thinking .pill-state { display: none; }
 .voice-pill.has-error { border-color: var(--muted); background: transparent; color: var(--ink); }
 .pill-answer, .pill-end {
   min-height: 48px;
@@ -252,7 +254,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .pill-answer { flex: 1; background: var(--accent); color: white; }
 .pill-answer:hover { background: #185b4b; }
-.pill-end { padding: 0 16px; background: rgba(255,255,255,.12); color: white; }
+.pill-end { flex: 0 0 auto; padding: 0 12px; background: rgba(255,255,255,.12); color: white; white-space: nowrap; }
 .pill-end:hover { background: rgba(255,255,255,.2); }
 .pill-state { min-width: 64px; color: rgba(255,255,255,.8); font-size: .75rem; }
 .pill-error-label { width: 100%; text-align: center; font-size: .83rem; }
@@ -377,10 +379,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .call-person { gap: 8px; }
   .call-person h2 { font-size: 1.08rem; }
   .call-context { display: none; }
-  .call-content { min-height: min(320px, 36vh); max-height: 46vh; padding: 22px 0; }
+  .call-content { flex: 1 0 auto; min-height: 0; max-height: none; justify-content: flex-start; overflow: visible; padding: 22px 0; }
   .call-question { font-size: clamp(1.42rem, 6.8vw, 2rem); }
   .call-caption { max-width: 100%; margin-top: 22px; }
-  .voice-pill { width: min(100vw - 54px, 310px); }
+  .call-controls { position: relative; bottom: auto; }
+  .voice-pill { width: min(100%, 310px); }
   .differential-panel { grid-template-columns: 1fr; gap: 30px; }
   .why-section { grid-column: auto; }
   .history-row { grid-template-columns: 92px 1fr; gap: 10px; }

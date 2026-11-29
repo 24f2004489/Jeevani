@@ -191,7 +191,7 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
       )}
 
       <div className="call-controls">
-        <div className={`voice-pill ${error ? "has-error" : ""} ${state === "thinking" && !error ? "is-thinking" : ""}`}>
+        <div className={`voice-pill ${!live && !error ? "is-idle" : ""} ${error ? "has-error" : ""} ${state === "thinking" && !error ? "is-thinking" : ""}`}>
           {live ? (
             <>
               {state === "thinking" ? <div className="pill-thinking" aria-label="Thinking"><i /><i /><i /></div> :
