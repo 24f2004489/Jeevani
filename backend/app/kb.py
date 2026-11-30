@@ -189,7 +189,8 @@ class KB:
     def rank(self, present: list[int], absent: list[int], top: int = 10) -> list[Ranked]:
         ll = self.loglik(present, absent)
         post = self.posterior(ll)
-        order = np.argsort(-ll)[:top]
+        # Keep equal-score candidates in a stable order across NumPy versions/platforms.
+        order = np.lexsort((np.asarray(self.disease_ids), -ll))[:top]
         out = []
         absent_set = set(absent)
         for di in order:

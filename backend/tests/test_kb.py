@@ -28,6 +28,16 @@ def test_gaucher_ranks_top_from_its_hallmark_features(kb):
     assert "ORPHA:77259" in [r.disease_id for r in ranked]
 
 
+def test_equal_rank_scores_use_stable_disease_id_order(kb):
+    gaucher = kb.disease_index["ORPHA:77259"]
+    top4 = [t for t, _ in sorted(kb.direct[gaucher].items(), key=lambda x: -x[1])[:4]]
+    ranked = kb.rank(top4, [], top=10)
+    top_score = ranked[0].loglik
+    tied_ids = [r.disease_id for r in ranked if r.loglik == top_score]
+    assert len(tied_ids) > 1
+    assert tied_ids == sorted(tied_ids)
+
+
 def test_absent_answer_lowers_a_disease(kb):
     present = [kb.lookup(h) for h in ("HP:0001744", "HP:0002240", "HP:0001903")]  # spleen, liver, anaemia
     bone_pain = kb.lookup("HP:0002653")
