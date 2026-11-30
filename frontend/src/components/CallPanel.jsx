@@ -11,10 +11,10 @@ const STATE_LABEL = {
   ended: "Call ended",
 };
 
-const ANSWER = {
-  "ml-IN": "ഉത്തരം നൽകുക",
-  "hi-IN": "जवाब दें",
-  "ta-IN": "பதிலளிக்கவும்",
+const START_CALL = {
+  "ml-IN": "കോൾ ആരംഭിക്കുക",
+  "hi-IN": "कॉल शुरू करें",
+  "ta-IN": "அழைப்பைத் தொடங்குங்கள்",
 };
 const IDLE_TEXT = {
   "ml-IN": "ആരോഗ്യ വിവരങ്ങൾ പങ്കുവെക്കാനുള്ള കോൾ ആരംഭിക്കുക.",
@@ -38,7 +38,7 @@ function Wave({ level, active, speaking, language }) {
   );
 }
 
-export default function CallPanel({ patient, language, providers, onUpdate, onEnded }) {
+export default function CallPanel({ patient, language, providers, onUpdate, onEnded, onCallActiveChange }) {
   const [state, setState] = useState("idle");
   const [phase, setPhase] = useState("idle");
   const [msgs, setMsgs] = useState([]);
@@ -55,7 +55,7 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
   const useSarvam = providers?.sarvam;
 
   useEffect(() => { scroller.current?.scrollTo({ top: 1e6 }); }, [msgs, state]);
-  useEffect(() => () => { abort.current = true; io.current?.close(); }, []);
+  useEffect(() => () => { abort.current = true; io.current?.close(); onCallActiveChange?.(false); }, [onCallActiveChange]);
 
   const push = (m) => setMsgs((xs) => [...xs, { ...m, key: Math.random() }]);
 
@@ -86,6 +86,7 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
   }
 
   async function run() {
+    onCallActiveChange?.(true);
     setError(null);
     setEmergency(false);
     setMsgs([]);
@@ -118,12 +119,14 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
       await endCallAfterVoiceError(api.endCall, callId.current);
     } finally {
       setState("ended");
+      onCallActiveChange?.(false);
       onEnded && onEnded();
     }
   }
 
   async function hangUp() {
     abort.current = true;
+    onCallActiveChange?.(false);
     io.current?.stopPlayback();
     typedResolve.current && typedResolve.current("__silence__");
     if (callId.current) { try { await api.endCall(callId.current); } catch { /* ignore */ } }
@@ -135,7 +138,7 @@ export default function CallPanel({ patient, language, providers, onUpdate, onEn
   const latestCaller = [...msgs].reverse().find((m) => m.role === "caller");
   const isSpeaking = state === "speaking";
   const isListening = state === "listening";
-  const answerLabel = ANSWER[language?.code] || "Answer";
+  const answerLabel = START_CALL[language?.code] || "Start the call";
   const isReadback = phase === "readback";
   const readbackText = latestAgent?.text
     ?.replace(/^Let me check that I understood\.\s*/i, "")
