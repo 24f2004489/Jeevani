@@ -195,7 +195,7 @@ backend/
     seed.py          Demo patients
     kb/kb.json.gz    Compact knowledge base built from the official HPO release
   scripts/           build_kb.py · benchmark.py · create_elevenlabs_agent.py
-  tests/             28 offline tests (ranker, extraction, API, safety rules)
+  tests/             55 offline tests (ranker, extraction, API, safety rules)
 frontend/            React 18 + Tailwind (Vite): call screen, live differential, doctor brief
 benchmark/           Saved benchmark results
 docs/                README images (+ make_diagrams.py for the pipeline figure)
