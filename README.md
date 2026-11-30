@@ -1,6 +1,11 @@
 <div align="center">
 
-# Jeevani
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/jeevani-logo-dark.png">
+    <img src="docs/jeevani-logo-light.png" alt="Jeevani" width="360">
+  </picture>
+</p>
 
 **Weekly voice check-ins for undiagnosed rare-disease patients in India**
 
